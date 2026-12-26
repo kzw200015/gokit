@@ -7,9 +7,11 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/testcontainers/testcontainers-go"
 	tclog "github.com/testcontainers/testcontainers-go/log"
+	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/kzw200015/gokit/database/pgcontainer"
 )
@@ -82,16 +84,43 @@ func (c Config) cmdTest(ctx context.Context, args []string) error {
 
 	tclog.SetDefault(tclog.NewNoopLogger())
 
-	pgCtr, pgDSN, err := pgcontainer.Start(ctx, c.PG, c.TestMaxConns)
-	if err != nil {
-		return err
+	var (
+		pgCtr        *postgres.PostgresContainer
+		pgDSN        string
+		pgErr        error
+		extraEnv     []string
+		extraCleanup func()
+		extraErr     error
+		wg           sync.WaitGroup
+	)
+	wg.Go(func() {
+		pgCtr, pgDSN, pgErr = pgcontainer.Start(ctx, c.PG, c.TestMaxConns)
+	})
+	if c.TestEnv != nil {
+		wg.Go(func() {
+			extraEnv, extraCleanup, extraErr = c.TestEnv(ctx)
+		})
 	}
-	defer terminatePostgres(pgCtr)
+	wg.Wait()
+
+	defer func() {
+		terminatePostgres(pgCtr)
+		if extraCleanup != nil {
+			extraCleanup()
+		}
+	}()
+
+	if pgErr != nil {
+		return pgErr
+	}
+	if extraErr != nil {
+		return extraErr
+	}
 
 	if err := pgcontainer.MigrateTemplate(ctx, pgDSN, c.PG.Migrate); err != nil {
 		return err
 	}
 
-	env := []string{c.PG.EnvPGDSN + "=" + pgDSN}
+	env := append([]string{c.PG.EnvPGDSN + "=" + pgDSN}, extraEnv...)
 	return runCmd(ctx, env, "go", append([]string{"test"}, args...)...)
 }

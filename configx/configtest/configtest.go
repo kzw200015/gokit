@@ -15,7 +15,8 @@ import (
 
 // AssertExampleSync 验证 examplePath（如 configs/config.example.yaml）列全了 defaults 的全部配置项，
 // 且加载后的结果与 defaults（经 adjustWant 补齐必填项后）完全一致。
-// envOverrides 的键不带 EnvPrefix 前缀（例如 "DATABASE_DSN"），用于为模板中留空的必填项提供校验值。
+// envOverrides 的键不带 EnvPrefix 前缀（例如 "DATABASE_DSN"），用于为模板中留空的必填项提供校验值；
+// cmpOpts 可选，透传给结构体值比较的 cmp.Diff（例如含未导出字段的自定义类型比较器）。
 func AssertExampleSync[T any](
 	t *testing.T,
 	examplePath string,
@@ -23,6 +24,7 @@ func AssertExampleSync[T any](
 	opts configx.Options,
 	envOverrides map[string]string,
 	adjustWant func(*T),
+	cmpOpts ...cmp.Option,
 ) {
 	t.Helper()
 
@@ -42,7 +44,7 @@ func AssertExampleSync[T any](
 	if adjustWant != nil {
 		adjustWant(&want)
 	}
-	if diff := cmp.Diff(want, *got); diff != "" {
+	if diff := cmp.Diff(want, *got, cmpOpts...); diff != "" {
 		t.Errorf("example config values differ from defaults (-defaults +example):\n%s", diff)
 	}
 

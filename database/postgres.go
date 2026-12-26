@@ -22,6 +22,14 @@ const (
 	defaultIdleInTxTimeout = 10 * time.Second
 )
 
+// UTCPtr 把可空时间转成 UTC；SQL 的 json_agg 绕过 ScanTimesInUTC，解码后用它遵循同样的响应时区契约。
+func UTCPtr(value *time.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	return new(value.UTC())
+}
+
 // ScanTimesInUTC 让连接池把 timestamptz 一律解码成 UTC 的 time.Time。
 // 若 cfg.AfterConnect 已有钩子，先执行原有钩子再注册 timestamptz 编解码器。
 //

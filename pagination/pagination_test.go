@@ -65,3 +65,39 @@ func TestPageJSON(t *testing.T) {
 		testutil.AssertJSON(t, b, tt.want)
 	}
 }
+
+func TestFromJSON(t *testing.T) {
+	t.Parallel()
+	type item struct {
+		Name string `json:"name"`
+	}
+	params := pagination.Params{Page: 1, PageSize: 20}
+
+	got, err := pagination.FromJSON([]byte(`[{"name":"a"},{"name":"b"}]`), 2, params, func(it *item) {
+		it.Name = "norm:" + it.Name
+	})
+	if err != nil {
+		t.Fatalf("FromJSON: %v", err)
+	}
+	if diff := cmp.Diff(pagination.Page[item]{
+		Items:    []item{{Name: "norm:a"}, {Name: "norm:b"}},
+		Total:    2,
+		Page:     1,
+		PageSize: 20,
+	}, got); diff != "" {
+		t.Errorf("FromJSON (-want +got):\n%s", diff)
+	}
+
+	// nil normalize 与 JSON null 均安全返回空切片
+	empty, err := pagination.FromJSON[item]([]byte(`null`), 0, params, nil)
+	if err != nil {
+		t.Fatalf("FromJSON null: %v", err)
+	}
+	if empty.Items == nil || len(empty.Items) != 0 {
+		t.Errorf("empty.Items = %#v, want non-nil empty slice", empty.Items)
+	}
+
+	if _, err := pagination.FromJSON[item]([]byte(`{invalid`), 0, params, nil); err == nil {
+		t.Error("expected error on invalid json")
+	}
+}

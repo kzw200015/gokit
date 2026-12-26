@@ -2,6 +2,7 @@
 package pagination
 
 import (
+	"encoding/json"
 	"fmt"
 
 	"github.com/kzw200015/gokit/httpx/apierr"
@@ -69,6 +70,20 @@ func New[T any](items []T, total int64, params Params) Page[T] {
 		items = []T{}
 	}
 	return Page[T]{Items: items, Total: total, Page: params.Page, PageSize: params.PageSize}
+}
+
+// FromJSON 解码数据库聚合出的一页 JSON；normalize 非空时处理解码后的每一项（如把时间还原为 UTC）。
+func FromJSON[T any](raw []byte, total int64, params Params, normalize func(*T)) (Page[T], error) {
+	var items []T
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return Page[T]{}, err
+	}
+	if normalize != nil {
+		for i := range items {
+			normalize(&items[i])
+		}
+	}
+	return New(items, total, params), nil
 }
 
 // Map 逐项转换一页结果，保留总条数与分页参数。

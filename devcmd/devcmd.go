@@ -23,6 +23,9 @@ type Config struct {
 	PG pgcontainer.Config
 	// TestMaxConns test 子命令共享 PG 容器的最大连接数（默认 1000）。
 	TestMaxConns int
+	// TestEnv 可选，在 dev test 启动共享 PG 容器并行期间准备项目额外的测试依赖（如 Redis 容器），
+	// 返回要注入 go test 的环境变量（KEY=VALUE）与测试结束后的清理函数（可为 nil）。
+	TestEnv func(ctx context.Context) (env []string, cleanup func(), err error)
 	// ServerPkg 服务端入口包路径（默认 "./cmd/server"）。
 	ServerPkg string
 	// BinaryName build / run 生成的二进制文件名（默认 "server"，Windows 下自动加 .exe）。

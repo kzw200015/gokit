@@ -235,6 +235,17 @@ func QueryInt(t testing.TB, pool *pgxpool.Pool, sql string, args ...any) int64 {
 	return n
 }
 
+// QueryJSON 把 query 的结果 json_agg 成一个数组，每行是以列名为键的对象；没有行时为 []。
+// 配合 testutil.AssertJSON 核对表内数据。
+func QueryJSON(t testing.TB, pool *pgxpool.Pool, query string) []byte {
+	t.Helper()
+	var got []byte
+	if err := pool.QueryRow(t.Context(), `SELECT coalesce(json_agg(r), '[]') FROM (`+query+`) r`).Scan(&got); err != nil {
+		t.Fatalf("dbtest: query %s: %v", query, err)
+	}
+	return got
+}
+
 // HoldRowLock 在独立事务里执行带锁 SQL，返回幂等的回滚释放函数（测试结束时亦自动兜底回滚）。
 func HoldRowLock(t testing.TB, pool *pgxpool.Pool, sql string, args ...any) (release func()) {
 	t.Helper()
