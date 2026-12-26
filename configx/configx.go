@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/spf13/viper"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // Normalizer 配置结构体可选实现的规整接口；Load / LoadSection 在反序列化后、校验前按自底向上顺序递归调用。
