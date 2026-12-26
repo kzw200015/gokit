@@ -1,0 +1,29 @@
+# PR 和推送 main 时运行静态检查与完整测试（含真实 postgres:18 容器测试）。
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16
+      # GitHub Ubuntu runner 自带 Docker，完整覆盖 database 的真实 postgres:18 容器测试
+      - run: go test -race -count=1 ./...

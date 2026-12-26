@@ -94,7 +94,7 @@ func Check(t *testing.T, opts Options) {
 			return
 		}
 		if opts.ForbidLocalInfra && hasPathPrefix(relDir, "infra") {
-			t.Errorf("%s 禁止在 internal/infra 下自建基础设施包：通用能力应沉淀到基础库 %s", path, opts.KitModule)
+			t.Errorf("%s 禁止在 internal/infra 下自建基础设施包：若基础库 %s 存在缺陷或能力缺失，请直接指出并在基础库中修复，禁止在业务仓绕行打补丁", path, opts.KitModule)
 			return
 		}
 		for _, imp := range imports {
