@@ -99,7 +99,6 @@ func TestAdvisoryLockIsolationAndDynamicKeys(t *testing.T) {
 
 	t.Run("same namespace isolates global, zero, negative, positive and huge IDs across concurrent txs", func(t *testing.T) {
 		t.Parallel()
-		pool := testDB.Pool(t)
 		keys := []database.LockKey{
 			database.NewLockKey(testLockClassA),
 			database.NewLockKey(testLockClassA, 0),
@@ -110,6 +109,10 @@ func TestAdvisoryLockIsolationAndDynamicKeys(t *testing.T) {
 			database.NewLockKey(testLockClassA, math.MaxInt64),
 			database.NewLockKey(testLockClassA, 1, 2),
 		}
+		// pgxpool 默认 MaxConns = max(4, NumCPU)，在 4 核 CI 上同时持有 8 个事务会耗尽连接池。
+		cfg := testDB.Config(t)
+		cfg.MaxConns = int32(len(keys))
+		pool := dbtest.Open(t, cfg)
 		// 不同事务并发持有排他锁且配短 lock_timeout：只要任意两个键发生 objid 碰撞就会立刻 55P03 失败。
 		for _, k := range keys {
 			tx := dbtest.BeginTx(t, pool)
