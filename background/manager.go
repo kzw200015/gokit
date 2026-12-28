@@ -6,7 +6,9 @@ package background
 import (
 	"context"
 	"errors"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -62,6 +64,7 @@ type Manager struct {
 	tasks   map[string]*taskEntry
 	stopped bool
 	wg      sync.WaitGroup
+	seq     atomic.Uint64
 }
 
 type taskEntry struct {
@@ -114,6 +117,15 @@ func (m *Manager) Add(id string, task Task) error {
 		task(taskCtx)
 	})
 	return nil
+}
+
+// Go 按 idPrefix 自动拼接递增序号启动一次性后台子任务，适用于无需按固定 ID Remove 的触发型任务。
+// 管理器已关闭时返回 ErrStopped。
+func (m *Manager) Go(idPrefix string, task Task) error {
+	if idPrefix == "" {
+		panic("background: empty task id prefix")
+	}
+	return m.Add(idPrefix+":"+strconv.FormatUint(m.seq.Add(1), 10), task)
 }
 
 // Remove 取消由 id 标识的子任务，并等待它真正结束（完成收尾并从注册表移除）后返回。

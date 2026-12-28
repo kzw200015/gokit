@@ -83,6 +83,9 @@ func TryLease(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, key 
 	if key == "" {
 		panic("database: empty lease key")
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, false, fmt.Errorf("acquire lease %s: %w", key, err)
+	}
 	start := time.Now()
 	acquireCtx, cancelAcquire := context.WithTimeout(ctx, leaseQueryTimeout)
 	defer cancelAcquire()
@@ -92,6 +95,12 @@ func TryLease(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, key 
 		return nil, false, nil
 	}
 	if err != nil {
+		return nil, false, fmt.Errorf("acquire lease %s: %w", key, err)
+	}
+	// ctx 可能在拿锁 SQL 返回的同一瞬间取消；立即释放刚写入的租约行再报错，
+	// 保证调用方不会在已取消上下文里拿到租约，也不会残留到过期才失效的租约行。
+	if err := ctx.Err(); err != nil {
+		releaseLeaseRow(pool, logger, key, token)
 		return nil, false, fmt.Errorf("acquire lease %s: %w", key, err)
 	}
 
@@ -165,13 +174,16 @@ func (l *Lease) Release() {
 		l.cancelRenew()
 		l.wg.Wait()
 		l.cancel(nil)
-
-		ctx, cancel := context.WithTimeout(context.Background(), leaseQueryTimeout)
-		defer cancel()
-		if _, err := l.pool.Exec(ctx, releaseSQL, l.key, l.token); err != nil {
-			l.logger.WarnContext(ctx, "release lease failed", "key", l.key, "error", err)
-		}
+		releaseLeaseRow(l.pool, l.logger, l.key, l.token)
 	})
+}
+
+func releaseLeaseRow(pool *pgxpool.Pool, logger *slog.Logger, key string, token int64) {
+	ctx, cancel := context.WithTimeout(context.Background(), leaseQueryTimeout)
+	defer cancel()
+	if _, err := pool.Exec(ctx, releaseSQL, key, token); err != nil {
+		logger.WarnContext(ctx, "release lease failed", "key", key, "error", err)
+	}
 }
 
 func (l *Lease) renew(ctx context.Context, deadline time.Time) {

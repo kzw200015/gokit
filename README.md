@@ -8,7 +8,7 @@ Go 后端基础设施库（`net/http` + `chi/v5` · `pgx/v5` · `goose` · `vipe
 - `httpx/response`：统一 JSON 信封 `{code, message, data}`、纯文本/二进制/裸 JSON 响应与 `LogServerError`
 - `httpx/request`：显式路径/查询参数解析、`BindJSON` 与流式 multipart 文件上传校验（`ReadFiles` / `ReadOptionalFiles`）
 - `pagination`：通用分页参数与泛型分页结果 `Page[T]`
-- `background`：进程内后台任务中心管理器 `Manager`、`Periodic` 与可唤醒等待原语 `Waker`
+- `background`：进程内后台任务中心管理器 `Manager`（`Add` / `Go`）、两阶段同步启动 `Start[T]`、`Periodic` 与可唤醒等待原语 `Waker`
 - `logger`：`slog` 初始化（`New`/`NewWithWriter`）、context 字段注入（`NewContextHandler`/`WithAttrs`）、`BufferConfig` 与定长环形内存日志缓冲 `Buffer`
 - `logger/loghandler`：基于 `logger.Buffer` 的内存日志查看与清空 HTTP handler
 - `configx`（及测试辅助 `configx/configtest`）：基于 `viper` 的结构体驱动配置加载、递归 `Normalize`/`Validate`、环境变量覆盖、严格 YAML 未知键校验（支持放行遗留键、map/指针字段与无扩展名文件）及 `config.example.yaml` 同步断言

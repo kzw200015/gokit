@@ -364,6 +364,25 @@ func TestConnectDefaultTimeouts(t *testing.T) {
 	}
 }
 
+func TestTryLeaseCanceledContextDoesNotAcquire(t *testing.T) {
+	t.Parallel()
+	pool := testDB.Pool(t)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	lease, ok, err := database.TryLease(ctx, pool, discard, keyA)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("已取消 ctx TryLease err = %v，want context.Canceled", err)
+	}
+	if ok || lease != nil {
+		t.Fatalf("已取消 ctx TryLease = (%v, %v)，want (nil, false)", lease, ok)
+	}
+	if got := dbtest.QueryInt(t, pool, `SELECT count(*) FROM leases WHERE key = $1`, keyA); got != 0 {
+		t.Fatalf("已取消 ctx 不应写入租约行，got %d", got)
+	}
+}
+
 func exec(t *testing.T, pool *pgxpool.Pool, sql string) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), sql); err != nil {
